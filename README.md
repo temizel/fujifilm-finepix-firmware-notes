@@ -45,17 +45,25 @@ ignores this produces unreferenced strings and a half-dead listing.
 bytes**. Addresses/values below are from disassembly and are **not** hardware-verified.
 
 ### F200EXR
-| Screen | Entry | Gate (EEPROM) |
+| Item | How it appears | Gate (EEPROM) |
 |---|---|---|
-| Firmware / update version screen | hold **DISP/BACK** on power-on | byte `0x22E` bit set (usually on) |
-| `RawDebug Mode` | still mode, hold **DOWN** + half-press shutter | `0xD023 == 1` |
-| `EEPROMSetting Mode` | same combo | `0xD023 == 3` |
-| error/info screen | (internal) | `0x265 == 1` |
-| `OSD DEBUG MODE SCREEN SELECT` | entry condition not isolated | — |
+| Firmware / update version screen | hold **DISP/BACK** on power-on | byte `0x22E` bit (usually on) |
+| `RawDebug Mode` screen | shown once the camera is in debug mode | `0xD023 == 1` |
+| `EEPROMSetting Mode` screen | shown once the camera is in debug mode | `0xD023 == 3` |
+| debug info/log **overlay** — task list, `KEY_LOG`, transition log | **auto-drawn** over the live view; **no key combo** | `0x265 != 0` |
+| `OSD DEBUG MODE SCREEN SELECT` menu + its info screens (`Software Version:`, `KEY_LOG:`, `API_INFO:`, `STM Transition Log`, `EEP Adjust Date`) | selected with Up/Down once in debug mode | via `0xD023` |
 | `AUTO_ACT.SCR` (SD-card script, `A:\DCAA\`) | run at power-on | `0xA2 == 2` |
 
-On a retail body all of these read 0 by default, so key combos alone do nothing —
-the gate byte is the real lock.
+Two different things are easy to confuse:
+- **`0x265`** is an *overlay* the draw loop paints automatically whenever the byte
+  is non-zero (config → RAM `state+0x6c`, checked in the task-list draw routine). It
+  is **not** a screen you open with buttons — set the byte and it just appears.
+- The **version / log info screens** are entries in the debug-screen system; you
+  reach them by being in **debug mode** (same `0xD023` gate as RawDebug) and then
+  picking a screen from the `OSD DEBUG MODE SCREEN SELECT` menu.
+
+On a retail body these bytes read 0 by default, so nothing shows until the gate
+byte is set — the byte is the real lock, not a key combo.
 
 ⚠️ In `EEPROMSetting`/`RawDebug`, `MENU/OK` **writes** the on-screen value to NVRAM.
 Do not press it. Leave via DISP/BACK or power-off.
