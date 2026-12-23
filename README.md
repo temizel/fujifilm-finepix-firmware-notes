@@ -1,8 +1,8 @@
 # Fujifilm FinePix F200EXR / F47fd — Firmware & Service-Mode Notes
 
 Reverse-engineering notes on two old-generation Fujifilm FinePix compacts, focused
-on the firmware update container, the model/region-code check, the hidden
-service/debug menus, and the USB "jig" service mode.
+on the firmware update container, the hidden service/debug menus, and the
+USB "jig" service mode.
 
 > **Status legend**
 > - ✅ **Verified** — confirmed on real hardware over USB.
@@ -16,10 +16,10 @@ Nothing here modifies a camera. All hardware steps performed were **read-only**
 
 ## 1. Cameras & firmware
 
-| | SoC gen | DAT type | Payload | Model code | Update accepts |
-|---|---|---|---|---|---|
-| **FinePix F200EXR** | RP (pre–EXR-processor, 2009) | Type 3 | XOR `0xFF`, offset `0x240` | `Y-2541` | `2542–2548`, `2552–2558` |
-| **FinePix F47fd** | 2007 | Type 2 | XOR `0xFF`, offset `0x240` | `Y-1651` | `1651–1657` |
+| | SoC gen | DAT type | Payload | Model code |
+|---|---|---|---|---|
+| **FinePix F200EXR** | RP (pre–EXR-processor, 2009) | Type 3 | XOR `0xFF`, offset `0x240` | `Y-2541` |
+| **FinePix F47fd** | 2007 | Type 2 | XOR `0xFF`, offset `0x240` | `Y-1651` |
 
 - 🔎 Both payloads are a single ARM (`ARM:LE:32:v5t`) image, bit-inverted after the header.
 - ✅ F200EXR `FPUPDATE.DAT` v1.20 SHA-256 matches Fujifilm's official file
@@ -39,37 +39,7 @@ ignores this produces unreferenced strings and a half-dead listing.
 
 ---
 
-## 2. The "FIRMWARE IS NOT FOR THIS MODEL" check
-
-Each `FPUPDATE.DAT` header carries an ASCII, hex-encoded **list of accepted model
-codes**. The updater compares the camera's stored code against this list.
-
-🔎 Decoded header lists:
-- **F47fd** → `1651 1652 1653 1654 1655 1656 1657`
-- **F200EXR** → `2542 2543 2544 2545 2546 2547 2548` and `2552 … 2558`
-
-These `Y-NNNN` codes are region/market variants. ✅ Over jig mode the camera reports
-its own code in the **`info` tag `0x20` ("Serial Number")** — which is actually the
-**model/region code**, not a serial:
-
-```
-$ ff80 info
-04 Product Name:  FinePix F47fd
-08 FW Version?:   1.09
-20 Serial Number: 592D31363531...   → ASCII "Y-1651"
-```
-
-`Y-1651` is in the F47fd list (`1651–1657`), so it accepts its own update.
-
-**Practical consequence:** cross-flashing (F200EXR's DAT into an F47fd, or vice
-versa) fails with exactly "firmware is not for this model", because the stored code
-is outside the other file's list. If a genuine body rejects its own matching
-firmware, its stored model code is outside the expected set (region variant,
-prior board swap, or altered NVRAM).
-
----
-
-## 3. Hidden service / debug menus (static analysis)
+## 2. Hidden service / debug menus (static analysis)
 
 🔎 Strings and the surrounding code reveal debug screens, **gated by NVRAM/EEPROM
 bytes**. Addresses/values below are from disassembly and are **not** hardware-verified.
@@ -101,7 +71,7 @@ The `AUTO_ACT.SCR` / DCAA scripting language is documented by the FujiHack proje
 
 ---
 
-## 4. USB "jig" service mode (`04cb:ff80`)
+## 3. USB "jig" service mode (`04cb:ff80`)
 
 ### Entry (✅ verified on F47fd)
 1. Camera **off**, USB connected.
@@ -143,19 +113,16 @@ and the `0x760001` command.
 
 ---
 
-## 5. Open questions / next steps
+## 4. Open questions / next steps
 
 - 🔎 Reverse the F47fd jig USB command dispatcher to find the **debug-enable
   sequence for this generation** (locate the `0x200001` handler and the flag that
   returns `0xffff` when unset). If a non-config enable path exists, RAM read — and
   thus the live EEPROM mirror — opens up.
-- Read the on-board **serial EEPROM directly** (SOIC clip + CH341A / MCU). This
-  bypasses the jig protocol entirely and gives raw NVRAM to map against the
-  firmware address table (`0x265`, `0xD023`, `0xA2`, …). Most reliable route to both
-  read and (carefully, with backup) write the gate bytes.
+- Probe the undocumented `0x760001` jig command (present in the command table, not
+  implemented by fffw).
+- Find the `diagdata` (`0x450006`) valid-id set / precondition.
 - Isolate the F47fd debug-menu gate byte (the F200EXR `0xD023` equivalent).
-- Confirm the F200EXR's own stored model code to explain its update rejection
-  (needs the correct — different — F200EXR USB cable).
 
 ## References / tools
 - `tiredboffin/fffw` — Fujifilm firmware research tools (`ff80` jig client).
